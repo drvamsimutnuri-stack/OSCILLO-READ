@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spirometry &amp; Oscillometry Extractor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --paper:#F5F7F9;--panel:#FFFFFF;--ink:#16202E;--ink-soft:#5A6675;--ink-faint:#8B96A4;
+    --line:#E5E9EF;--line-strong:#CBD3DD;--field:#FBFCFD;--ok:#2E7D5B;--warn:#B07206;--err:#C0392B;--focus:#2563EB;
+    --c-spiro:#0E7C86;--c-osc:#7A4FB5;
+    --disp:'Space Grotesk',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    --body:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    --mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+    --r:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 24px 96px}
+  a{color:var(--c-osc)}
+  .masthead{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 28px;padding-bottom:22px;border-bottom:2px solid var(--ink)}
+  .masthead h1{font-family:var(--disp);font-weight:700;font-size:29px;letter-spacing:-0.02em;margin:0;line-height:1.05}
+  .masthead .sub{color:var(--ink-soft);font-size:14px;margin-top:4px}
+  .masthead .meta{margin-left:auto;text-align:right;font-family:var(--mono);font-size:11px;color:var(--ink-faint);line-height:1.7}
+  .pill-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .testpill{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;border:1px solid currentColor;font-weight:600}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-top:20px;overflow:hidden}
+  .panel__head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .panel__head h2{font-family:var(--disp);font-weight:600;font-size:15px;letter-spacing:.01em;margin:0}
+  .panel__body{padding:18px}
+  .eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint)}
+  .grow{flex:1}
+  .settings{display:grid;grid-template-columns:1fr 1fr;gap:16px 22px}
+  @media(max-width:640px){.settings{grid-template-columns:1fr}}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{font-size:12.5px;font-weight:600;color:var(--ink-soft)}
+  .field .hint{font-size:11.5px;color:var(--ink-faint);line-height:1.5}
+  input[type=text],input[type=password],select{font-family:var(--body);font-size:14px;color:var(--ink);background:var(--field);border:1px solid var(--line-strong);border-radius:8px;padding:9px 11px;width:100%}
+  input:focus,select:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+  .keyrow{display:flex;gap:8px}.keyrow input{flex:1}
+  .btn{font-family:var(--body);font-weight:600;font-size:13.5px;border-radius:8px;border:1px solid transparent;padding:9px 15px;cursor:pointer;transition:transform .04s,background .15s,border-color .15s;white-space:nowrap}
+  .btn:active{transform:translateY(1px)}.btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn--primary{background:var(--ink);color:#fff}.btn--primary:hover:not(:disabled){background:#26344a}
+  .btn--ghost{background:transparent;color:var(--ink-soft);border-color:var(--line-strong)}
+  .btn--ghost:hover:not(:disabled){border-color:var(--ink-soft);color:var(--ink)}
+  .btn--accent{background:transparent;border-color:currentColor}
+  .btn--sm{padding:6px 11px;font-size:12.5px}
+  .btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  .drop{border:1.5px dashed var(--line-strong);border-radius:var(--r);background:var(--field);padding:30px 20px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+  .drop:hover,.drop.drag{border-color:var(--c-osc);background:#F6F2FB}
+  .drop svg{width:30px;height:30px;color:var(--ink-faint);margin-bottom:8px}
+  .drop .t{font-weight:600;font-size:14px}.drop .s{font-size:12px;color:var(--ink-faint);margin-top:3px}
+  .filelist{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+  .fileitem{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+  .fileitem .nm{flex:1;font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .status{font-family:var(--mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;font-weight:600}
+  .status.pending{color:var(--ink-faint);background:#EEF1F5}
+  .status.processing{color:var(--c-osc);background:#F1EAFB}
+  .status.done{color:var(--ok);background:#E7F3EC}
+  .status.error{color:var(--err);background:#FBEAE8}
+  .errmsg{width:100%;margin-top:-2px;font-size:11.5px;color:var(--err);font-family:var(--mono);padding:0 2px 2px}
+  .x{cursor:pointer;color:var(--ink-faint);font-size:18px;line-height:1;border:none;background:none}.x:hover{color:var(--err)}
+  .queueactions{display:flex;gap:10px;margin-top:14px}
+  .section{border-left:4px solid var(--accent)}
+  .dot{width:9px;height:9px;border-radius:2px;background:var(--accent)}
+  .count{font-family:var(--mono);font-size:11px;color:var(--ink-faint)}
+  .acc{color:var(--accent)}
+  .empty{padding:22px 4px;color:var(--ink-faint);font-size:13px;text-align:center}
+  .record{border:1px solid var(--line);border-radius:8px;margin-bottom:14px;overflow:hidden}
+  .record:last-child{margin-bottom:0}
+  .rechead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:10px 13px;background:var(--field);border-bottom:1px solid var(--line);font-size:12px}
+  .rechead .file{font-family:var(--mono);font-size:11.5px;color:var(--accent);font-weight:600}
+  .rechead .dem{color:var(--ink-soft)}.rechead .dem b{color:var(--ink);font-weight:600}
+  .subcap{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);padding:12px 13px 4px}
+  table.data{width:100%;border-collapse:collapse;font-size:13px}
+  table.data th,table.data td{padding:6px 9px;text-align:right;border-bottom:1px solid var(--line)}
+  table.data th{font-family:var(--mono);font-size:10px;letter-spacing:.03em;text-transform:uppercase;color:var(--ink-faint);font-weight:600;background:#FAFBFC}
+  table.data th.l,table.data td.l{text-align:left}
+  table.data td.param{font-weight:600;color:var(--ink)}
+  table.data td.unit{font-family:var(--mono);font-size:11px;color:var(--ink-faint)}
+  table.data td.phase{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase}
+  table.data tr.post td.phase{color:var(--c-osc)}
+  table.data tr:last-child td{border-bottom:none}
+  table.data input{width:64px;text-align:right;font-family:var(--mono);font-size:12px;padding:3px 5px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--ink)}
+  table.data input:hover{border-color:var(--line)}
+  table.data input:focus{border-color:var(--focus);background:#fff;outline:none}
+  .tablescroll{overflow-x:auto}
+  .phasesplit td{border-top:2px solid var(--line-strong)}
+  .secfoot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line);background:#FCFDFE}
+  .secfoot .lbl{font-size:12px;color:var(--ink-soft);margin-right:auto}
+  .combined{border:1px solid var(--ink)}
+  .combined .panel__head{background:var(--ink)}
+  .combined .panel__head h2{color:#fff}.combined .panel__head .eyebrow{color:#9FB0C4}
+  .combined .panel__body{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+  .combined .summary{font-size:13px;color:var(--ink-soft);margin-right:auto}.combined .summary b{color:var(--ink);font-family:var(--mono)}
+  .note{font-size:12px;color:var(--ink-soft);background:#FFF8EC;border:1px solid #F0DFBC;border-radius:8px;padding:10px 13px;margin-top:14px;line-height:1.55}
+  .note b{color:var(--warn)}
+  .privacy{font-size:12px;color:var(--ink-soft);background:#EEF6F0;border:1px solid #CBE4D3;border-radius:8px;padding:10px 13px;line-height:1.55}
+  .privacy b{color:var(--ok)}
+  .footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-faint);text-align:center;line-height:1.7}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50}
+  .toast.show{opacity:1}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div>
+      <h1>Spirometry &amp; Oscillometry Extractor</h1>
+      <div class="sub">Full-report extraction to de-identified, downloadable spreadsheets — oscillometry across all pages.</div>
+      <div class="pill-row" id="pillRow"></div>
+    </div>
+    <div class="meta">BREATHEFREE LUNG WELLNESS CENTER<br>client-side · key stays in your browser<br>de-identified · not for clinical diagnosis</div>
+  </header>
+
+  <section class="panel">
+    <div class="panel__head"><span class="eyebrow">01 — Setup</span><h2>Settings</h2></div>
+    <div class="panel__body">
+      <div class="settings">
+        <div class="field">
+          <label for="apiKey">Anthropic API key</label>
+          <div class="keyrow">
+            <input type="password" id="apiKey" placeholder="Paste your Anthropic API key (sk-ant-...)" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn btn--ghost btn--sm" id="toggleKey">Show</button>
+          </div>
+          <span class="hint">Stored only in your browser (localStorage), never in the page source. Get one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com/settings/keys</a>. Shared with the main PFT extractor if you use both.</span>
+        </div>
+        <div class="field">
+          <label for="modelSel">Claude model</label>
+          <select id="modelSel">
+            <option value="claude-sonnet-4-6">Claude Sonnet 4.6 (recommended)</option>
+            <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5 (fast &amp; low cost)</option>
+            <option value="claude-opus-4-8">Claude Opus 4.8 (max accuracy)</option>
+          </select>
+          <span class="hint">Vision model that reads each page. Oscillometry spans several pages, so Sonnet 4.6 or Opus 4.8 are the safer picks here.</span>
+        </div>
+        <div class="field" style="grid-column:1/-1">
+          <div class="privacy"><b>De-identified by design.</b> This tool never stores the patient's name or the BLWC/facility ID. It derives a two-letter <b>initials ID</b> from the name (e.g. "Anjali Pratap" &rarr; <span style="font-family:var(--mono)">AP</span>) for linkage/correlation, and keeps age, height, weight, gender, BMI, test date and smoking status. Initials aren't unique — pair them with the test date when correlating.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel__head"><span class="eyebrow">02 — Input</span><h2>Upload reports</h2></div>
+    <div class="panel__body">
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload reports">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="t">Drop reports here, or click to browse</div>
+        <div class="s">PDF, PNG or JPG · multiple files · spirometry &amp; respiratory oscillometry (full multi-page reports)</div>
+        <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,image/png,image/jpeg,application/pdf" multiple hidden />
+      </div>
+      <ul class="filelist" id="fileList"></ul>
+      <div class="queueactions" id="queueActions" hidden>
+        <button type="button" class="btn btn--primary" id="processBtn">Extract all</button>
+        <button type="button" class="btn btn--ghost" id="clearBtn">Clear queue</button>
+      </div>
+      <div class="note"><b>Heads up:</b> every page is sent to Anthropic's Claude API to be read. Only upload reports you're permitted to share with Anthropic. Nothing is kept on a server; extraction and downloads happen in your browser. Full oscillometry PDFs are several pages, so each one takes a little longer and costs a bit more than a single page. Always check the extracted numbers against the source.</div>
+    </div>
+  </section>
+
+  <div id="sections"></div>
+
+  <section class="panel combined" id="combinedPanel" hidden>
+    <div class="panel__head"><span class="eyebrow">04 — Everything</span><h2>All reports, one workbook</h2></div>
+    <div class="panel__body">
+      <div class="summary" id="combinedSummary"></div>
+      <button type="button" class="btn btn--primary" id="dlAllXlsx">Download everything (XLSX)</button>
+    </div>
+  </section>
+
+  <div class="footer">
+    Spirometry &amp; Respiratory Oscillometry · de-identified extraction<br>
+    Extracted values are AI-generated and may contain errors. Review before any clinical or research use. Not a diagnostic device.
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+/* ============================================================
+   Spirometry & Oscillometry Extractor
+   - Oscillometry: full Pre-Test + Post-Test + breathing tables (all pages)
+   - De-identified: initials ID only, no name, no facility ID
+   ============================================================ */
+
+/* ---- Spirometry schema ---- */
+const SPIRO = {
+  id:'spirometry', name:'Spirometry', accentHex:'#0E7C86',
+  columns:[
+    {id:'pred',label:'Pred'},{id:'pre',label:'Pre'},{id:'pre_pct_pred',label:'Pre %Pred'},
+    {id:'post',label:'Post'},{id:'post_pct_pred',label:'Post %Pred'},
+    {id:'lln',label:'LLN'},{id:'z_score',label:'Z-Score'},{id:'pct_change',label:'%Change'},
+  ],
+  parameters:[
+    {name:'FVC',unit:'L'},{name:'FEV 1',unit:'L'},{name:'FEV1%FVC',unit:'%'},
+    {name:'FEF 25',unit:'L/s'},{name:'FEF 50',unit:'L/s'},{name:'FEF 75',unit:'L/s'},
+    {name:'FEF 25-75',unit:'L/s'},{name:'PEF',unit:'L/s'},{name:'FET',unit:'sec'},
+  ],
+};
+
+/* ---- Oscillometry schema ---- */
+const OSC_ACCENT = '#7A4FB5';
+const OSC_DETAIL_COLS = [
+  {id:'cutoff',label:'Cut-off'},{id:'act1',label:'Act 1'},{id:'act2',label:'Act 2'},
+  {id:'act3',label:'Act 3'},{id:'avg',label:'Avg'},{id:'ai',label:'A.I'},{id:'pct_change',label:'%Change'},
+];
+const OSC_PARAMS = [
+  {name:'R5',unit:'cmH2O/L/s'},{name:'R11',unit:'cmH2O/L/s'},{name:'R19',unit:'cmH2O/L/s'},
+  {name:'R5-19',unit:'cmH2O/L/s'},{name:'X5',unit:'cmH2O/L/s'},{name:'X11',unit:'cmH2O/L/s'},
+  {name:'X19',unit:'cmH2O/L/s'},{name:'Z5',unit:'cmH2O/L/s'},{name:'Z19',unit:'cmH2O/L/s'},
+  {name:'Delta X5',unit:'cmH2O/L/s'},{name:'AX',unit:'cmH2O/L'},{name:'CO @ 5Hz',unit:''},
+  {name:'CO @ 20Hz',unit:''},{name:'Fres',unit:'Hz'},{name:'X5Insp',unit:'cmH2O/L/s'},
+  {name:'X5Exp',unit:'cmH2O/L/s'},{name:'R5Insp',unit:'cmH2O/L/s'},{name:'R5Exp',unit:'cmH2O/L/s'},
+  {name:'X5EndInsp',unit:'cmH2O/L/s'},{name:'X5EndExp',unit:'cmH2O/L/s'},
+  {name:'R5EndInsp',unit:'cmH2O/L/s'},{name:'R5EndExp',unit:'cmH2O/L/s'},{name:'Test Time',unit:''},
+];
+const OSC_BREATHING = [
+  {name:'Resp Rate/min',unit:'/min'},{name:'VT',unit:'ml'},{name:'T insp',unit:'s'},{name:'T exp',unit:'s'},
+];
+const OSC_ALIAS = {'r5-r19':'r5-19'}; // summary label -> detail label
+
+/* ---- Demographics (no name, no facility ID) ---- */
+const DEMO_FIELDS = [
+  {id:'id',label:'ID'},{id:'age',label:'Age'},{id:'height_cm',label:'Height (cm)'},
+  {id:'weight_kg',label:'Weight (kg)'},{id:'gender',label:'Gender'},{id:'bmi',label:'BMI'},
+  {id:'test_date',label:'Test date'},{id:'smoking_status',label:'Smoking'},
+];
+
+/* ---- State (API key shared with the main PFT extractor) ---- */
+const KEY_STORE='pft_extractor_anthropic_key';
+const MODEL_STORE='pft_extractor_anthropic_model';
+const ANTHROPIC_VERSION='2023-06-01';
+const MODELS=['claude-sonnet-4-6','claude-haiku-4-5-20251001','claude-opus-4-8'];
+const DEFAULT_MODEL='claude-sonnet-4-6';
+const state={
+  apiKey:localStorage.getItem(KEY_STORE)||'',
+  model:MODELS.includes(localStorage.getItem(MODEL_STORE))?localStorage.getItem(MODEL_STORE):DEFAULT_MODEL,
+  files:[],
+  records:{spirometry:[],oscillometry:[]},
+};
+let fileSeq=0;
+
+const $=(s)=>document.querySelector(s);
+const apiKeyEl=$('#apiKey'),modelEl=$('#modelSel');
+const dropEl=$('#drop'),fileInput=$('#fileInput'),fileListEl=$('#fileList');
+const queueActions=$('#queueActions'),processBtn=$('#processBtn'),clearBtn=$('#clearBtn');
+const sectionsEl=$('#sections'),pillRow=$('#pillRow');
+const combinedPanel=$('#combinedPanel'),combinedSummary=$('#combinedSummary');
+
+apiKeyEl.value=state.apiKey; modelEl.value=state.model;
+[['Spirometry','#0E7C86'],['Respiratory Oscillometry','#7A4FB5']].forEach(([n,c])=>{
+  const p=document.createElement('span');p.className='testpill';p.style.color=c;p.textContent=n;pillRow.appendChild(p);
+});
+apiKeyEl.addEventListener('input',()=>{state.apiKey=apiKeyEl.value.trim();localStorage.setItem(KEY_STORE,state.apiKey);});
+modelEl.addEventListener('change',()=>{state.model=modelEl.value;localStorage.setItem(MODEL_STORE,state.model);});
+$('#toggleKey').addEventListener('click',()=>{const s=apiKeyEl.type==='text';apiKeyEl.type=s?'password':'text';$('#toggleKey').textContent=s?'Show':'Hide';});
+
+/* ---- File intake ---- */
+dropEl.addEventListener('click',()=>fileInput.click());
+dropEl.addEventListener('keydown',(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fileInput.click();}});
+dropEl.addEventListener('dragover',(e)=>{e.preventDefault();dropEl.classList.add('drag');});
+dropEl.addEventListener('dragleave',()=>dropEl.classList.remove('drag'));
+dropEl.addEventListener('drop',(e)=>{e.preventDefault();dropEl.classList.remove('drag');addFiles(e.dataTransfer.files);});
+fileInput.addEventListener('change',()=>{addFiles(fileInput.files);fileInput.value='';});
+clearBtn.addEventListener('click',()=>{state.files=[];renderQueue();});
+processBtn.addEventListener('click',processAll);
+
+function addFiles(list){
+  for(const f of list){
+    if(!(/\.(pdf|png|jpe?g)$/i.test(f.name)||/(pdf|png|jpeg)/.test(f.type))) continue;
+    state.files.push({id:++fileSeq,name:f.name,file:f,status:'pending',error:''});
+  }
+  renderQueue();
+}
+function renderQueue(){
+  fileListEl.innerHTML='';
+  state.files.forEach(f=>{
+    const li=document.createElement('li');li.className='fileitem';
+    li.innerHTML=`<span class="nm"></span><span class="status ${f.status}">${f.status}</span><button class="x" title="Remove">&times;</button>`;
+    li.querySelector('.nm').textContent=f.name;
+    li.querySelector('.x').addEventListener('click',()=>{state.files=state.files.filter(x=>x.id!==f.id);renderQueue();});
+    fileListEl.appendChild(li);
+    if(f.status==='error'&&f.error){const e=document.createElement('div');e.className='errmsg';e.textContent=f.error;fileListEl.appendChild(e);}
+  });
+  queueActions.hidden=state.files.length===0;
+}
+
+/* ---- File -> images ---- */
+let pdfjsLib=null;
+async function loadPdfjs(){
+  if(pdfjsLib) return pdfjsLib;
+  pdfjsLib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
+  return pdfjsLib;
+}
+function fileToBase64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(new Error('Could not read file'));r.readAsDataURL(file);});}
+async function pdfToImages(file){
+  const lib=await loadPdfjs();
+  const pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise;
+  const out=[];const max=Math.min(pdf.numPages,10);
+  for(let i=1;i<=max;i++){
+    const page=await pdf.getPage(i);
+    const vp=page.getViewport({scale:1.9});
+    const canvas=document.createElement('canvas');canvas.width=vp.width;canvas.height=vp.height;
+    await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+    out.push({mime:'image/png',data:canvas.toDataURL('image/png').split(',')[1]});
+  }
+  return out;
+}
+async function fileToParts(file){
+  if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)) return await pdfToImages(file);
+  const mime=/png/i.test(file.type)||/\.png$/i.test(file.name)?'image/png':'image/jpeg';
+  return [{mime,data:await fileToBase64(file)}];
+}
+
+/* ---- Prompt ---- */
+function buildPrompt(){
+  const spiroParams=SPIRO.parameters.map(p=>p.name+' ['+p.unit+']').join(', ');
+  const oscParams=OSC_PARAMS.map(p=>p.name).join(', ');
+  return (
+'You are a precise data extractor for pulmonary function reports from Breathefree Lung Wellness Center (machines: Vyaire/Jaeger LFX and iCaltech Antlia). '
++'You are given the page image(s) of ONE report — read EVERY page. The report is either a Spirometry report or a Respiratory Oscillometry report (rarely both). '
++'Identify which is present and extract it in full.\n\n'
++'OUTPUT: return STRICT JSON only — no markdown, no commentary, no code fences.\n\n'
++'PATIENT / PRIVACY:\n'
++'- Do NOT return the patient\'s full name, and do NOT return the facility/BLWC patient ID.\n'
++'- Return "patient_initials": the uppercase initials of the patient\'s name only (e.g. "Anjali Pratap" -> "AP", "Atul Kumar Verma" -> "AKV").\n'
++'- Also return: age, height_cm, weight_kg, gender, bmi, test_date, smoking_status. Numbers carry no units. Use null if absent.\n\n'
++'VALUE RULES: numbers only (strip "%", units, spaces); keep negative signs; use null for "-"/"—"/blank. '
++'If a cell reads like "6.6(COV: 8.07)" return only 6.6. Anomaly-index "ai" is the number only — ignore any arrow glyph. '
++'"cutoff" may stay a string to keep operators like "<12".\n\n'
++'### Spirometry\n'
++'test_type = "Spirometry". Return "rows", one per parameter present, from this set: '+spiroParams+'.\n'
++'Fields per row: parameter, unit, pred, pre, pre_pct_pred, post, post_pct_pred, lln, z_score, pct_change. '
++'Map "Pre %Pred"->pre_pct_pred and "Post %Pred"->post_pct_pred. If there is no post-bronchodilator data, set post and post_pct_pred to null.\n\n'
++'### Respiratory Oscillometry (read ALL pages)\n'
++'test_type = "Respiratory Oscillometry". Extract THREE arrays:\n'
++'1) "pretest" — from the "Pre-Test Table". One object per parameter: {parameter, cutoff, act1, act2, act3, avg, ai}.\n'
++'2) "posttest" — from the "Post-Test Table". One object per parameter: {parameter, cutoff, act1, act2, act3, avg, ai, pct_change} (pct_change = the %chg column).\n'
++'3) "breathing" — from the "Breathing Parameter" table: {parameter, pre, post} for Resp Rate/min, VT, T insp, T exp.\n'
++'Include EVERY parameter listed in the Pre/Post tables, in this order where present: '+oscParams+'. '
++'For "Test Time" the act values are clock times (return as strings). '
++'If only a page-1 summary table is available (Cut Off / PRE / POST / %Change) and no detailed Act tables, put PRE values into pretest "avg", POST values into posttest "avg" and posttest "pct_change".\n\n'
++'RETURN THIS SHAPE EXACTLY:\n'
++'{\n'
++'  "patient": {"patient_initials":"AP","age":77,"height_cm":148,"weight_kg":34,"gender":"Female","bmi":15.52,"test_date":"04-Jun-26","smoking_status":"Never"},\n'
++'  "tests": [\n'
++'    {"test_type":"Respiratory Oscillometry",\n'
++'     "pretest":[{"parameter":"R5","cutoff":4.08,"act1":7.11,"act2":6.64,"act3":6.05,"avg":6.6,"ai":62}],\n'
++'     "posttest":[{"parameter":"R5","cutoff":4.08,"act1":5.32,"act2":5.15,"act3":5.11,"avg":5.19,"ai":27,"pct_change":-21.37}],\n'
++'     "breathing":[{"parameter":"Resp Rate/min","pre":34,"post":24}]}\n'
++'  ]\n'
++'}'
+  );
+}
+
+/* ---- Claude call ---- */
+async function callClaude(parts){
+  if(!state.apiKey) throw new Error('Add your Anthropic API key in Settings first.');
+  const content=[...parts.map(p=>({type:'image',source:{type:'base64',media_type:p.mime,data:p.data}})),{type:'text',text:buildPrompt()}];
+  const body={model:state.model,max_tokens:8192,messages:[{role:'user',content:content}]};
+  const resp=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'content-type':'application/json','x-api-key':state.apiKey,'anthropic-version':ANTHROPIC_VERSION,'anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify(body),
+  });
+  if(!resp.ok){let msg='Anthropic API error ('+resp.status+')';try{const j=await resp.json();msg=(j.error&&j.error.message)?j.error.message:msg;}catch(e){}throw new Error(msg);}
+  const data=await resp.json();
+  let text='';
+  if(Array.isArray(data.content)) text=data.content.filter(b=>b.type==='text').map(b=>b.text||'').join('');
+  if(!text) throw new Error('Empty response from Claude (content may have been blocked).');
+  const cleaned=text.replace(/```json\s*/gi,'').replace(/```/g,'').trim();
+  try{ return JSON.parse(cleaned); }
+  catch(e){const m=cleaned.match(/\{[\s\S]*\}/);if(m) return JSON.parse(m[0]);throw new Error('Could not parse JSON from the model response.');}
+}
+
+/* ---- Helpers ---- */
+function normName(s){return String(s==null?'':s).toLowerCase().replace(/\([^)]*\)/g,'').replace(/\[[^\]]*\]/g,'').replace(/\s+/g,' ').replace(/%\s+/g,'%').trim();}
+function canonName(s){const n=normName(s);return OSC_ALIAS[n]||n;}
+function cell(v){if(v===null||v===undefined||v==='-'||v==='—'||v==='')return '';return String(v).trim();}
+function toInitials(s){s=String(s||'').trim();if(!s)return '';if(/^[A-Za-z]{1,5}$/.test(s))return s.toUpperCase();return s.split(/\s+/).filter(Boolean).map(w=>w[0]?w[0].toUpperCase():'').join('').slice(0,5);}
+function cleanPatient(p){
+  p=p||{};
+  return {
+    id:toInitials(p.patient_initials!=null?p.patient_initials:p.name),
+    age:cell(p.age),height_cm:cell(p.height_cm),weight_kg:cell(p.weight_kg),
+    gender:cell(p.gender),bmi:cell(p.bmi),test_date:cell(p.test_date),smoking_status:cell(p.smoking_status),
+  };
+}
+function matchTestId(tt){const s=normName(tt);if(/spiro/.test(s))return 'spirometry';if(/oscill|forced osc|\bfot\b|\bios\b/.test(s))return 'oscillometry';return null;}
+
+function buildSpiroRecord(fileId,fileName,patient,rows){
+  const incoming=new Map();(rows||[]).forEach(r=>incoming.set(normName(r.parameter),r));
+  const values={};
+  SPIRO.parameters.forEach(p=>{
+    const got=incoming.get(normName(p.name));const row={};
+    SPIRO.columns.forEach(c=>{row[c.id]=got?cell(got[c.id]):'';});
+    values[p.name]={unit:p.unit,cols:row};
+  });
+  return {fileId,fileName,patient,values};
+}
+function buildOscRecord(fileId,fileName,patient,tb){
+  const pre=new Map();(tb.pretest||[]).forEach(r=>pre.set(canonName(r.parameter),r));
+  const post=new Map();(tb.posttest||[]).forEach(r=>post.set(canonName(r.parameter),r));
+  const detail=[];
+  OSC_PARAMS.forEach(p=>{
+    const key=canonName(p.name);
+    const pr=pre.get(key),po=post.get(key);
+    detail.push({phase:'Pre',parameter:p.name,unit:p.unit,cutoff:pr?cell(pr.cutoff):'',act1:pr?cell(pr.act1):'',act2:pr?cell(pr.act2):'',act3:pr?cell(pr.act3):'',avg:pr?cell(pr.avg):'',ai:pr?cell(pr.ai):'',pct_change:''});
+    detail.push({phase:'Post',parameter:p.name,unit:p.unit,cutoff:po?cell(po.cutoff):'',act1:po?cell(po.act1):'',act2:po?cell(po.act2):'',act3:po?cell(po.act3):'',avg:po?cell(po.avg):'',ai:po?cell(po.ai):'',pct_change:po?cell(po.pct_change):''});
+  });
+  const breathing=OSC_BREATHING.map(p=>{
+    const got=(tb.breathing||[]).find(b=>normName(b.parameter)===normName(p.name));
+    return {parameter:p.name,unit:p.unit,pre:got?cell(got.pre):'',post:got?cell(got.post):''};
+  });
+  return {fileId,fileName,patient,detail,breathing};
+}
+
+async function processAll(){
+  if(!state.apiKey){toast('Add your Anthropic API key first.');apiKeyEl.focus();return;}
+  processBtn.disabled=true;clearBtn.disabled=true;
+  for(const f of state.files.filter(f=>f.status==='pending'||f.status==='error')){
+    f.status='processing';f.error='';renderQueue();
+    try{
+      const parts=await fileToParts(f.file);
+      const result=await callClaude(parts);
+      const patient=cleanPatient(result.patient);
+      const tests=Array.isArray(result.tests)?result.tests:[];
+      if(!tests.length) throw new Error('No recognised test found in this report.');
+      let routed=0;
+      tests.forEach(tb=>{
+        const tid=matchTestId(tb.test_type);
+        if(tid==='spirometry'){
+          state.records.spirometry=state.records.spirometry.filter(r=>r.fileId!==f.id);
+          state.records.spirometry.push(buildSpiroRecord(f.id,f.name,patient,tb.rows));routed++;
+        }else if(tid==='oscillometry'){
+          state.records.oscillometry=state.records.oscillometry.filter(r=>r.fileId!==f.id);
+          state.records.oscillometry.push(buildOscRecord(f.id,f.name,patient,tb));routed++;
+        }
+      });
+      if(!routed) throw new Error('Not a spirometry or oscillometry report ('+tests.map(t=>t.test_type).join(', ')+').');
+      f.status='done';
+    }catch(err){f.status='error';f.error=err.message||String(err);}
+    renderQueue();renderSections();
+  }
+  processBtn.disabled=false;clearBtn.disabled=false;
+}
+
+/* ---- Rendering ---- */
+function dem(patient,fid){return patient&&patient[fid]!=null?String(patient[fid]):'';}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function recHead(rec){
+  const bits=[`<span class="dem">ID: <b>${esc(dem(rec.patient,'id')||'—')}</b></span>`];
+  ['age','gender','height_cm','weight_kg','bmi','test_date','smoking_status'].forEach(fid=>{
+    const v=dem(rec.patient,fid);if(v){const lbl=DEMO_FIELDS.find(d=>d.id===fid).label;bits.push(`<span class="dem">${lbl}: <b>${esc(v)}</b></span>`);}
+  });
+  return `<div class="rechead"><span class="file">${esc(rec.fileName)}</span>${bits.join('')}</div>`;
+}
+function renderSections(){
+  sectionsEl.innerHTML='';
+  sectionsEl.appendChild(renderSpiroSection());
+  sectionsEl.appendChild(renderOscSection());
+  updateCombined();
+}
+function renderSpiroSection(){
+  const recs=state.records.spirometry;
+  const sec=document.createElement('section');sec.className='panel section';sec.style.setProperty('--accent',SPIRO.accentHex);
+  sec.innerHTML=`<div class="panel__head"><span class="dot"></span><span class="eyebrow">03.1 — Test</span><h2>Spirometry</h2><span class="grow"></span><span class="count">${recs.length} report${recs.length===1?'':'s'}</span></div>`;
+  const body=document.createElement('div');body.className='panel__body';
+  if(!recs.length){body.innerHTML=`<div class="empty">No spirometry data yet. Upload a spirometry report and run <b>Extract all</b>.</div>`;}
+  else recs.forEach(rec=>{
+    const wrap=document.createElement('div');wrap.className='record';wrap.innerHTML=recHead(rec);
+    const scroll=document.createElement('div');scroll.className='tablescroll';
+    const tbl=document.createElement('table');tbl.className='data';
+    let h='<thead><tr><th class="l">Parameter</th><th class="l">Unit</th>';SPIRO.columns.forEach(c=>h+=`<th>${c.label}</th>`);h+='</tr></thead>';
+    tbl.innerHTML=h;const tb=document.createElement('tbody');
+    Object.keys(rec.values).forEach(pn=>{
+      const v=rec.values[pn];const tr=document.createElement('tr');
+      tr.innerHTML=`<td class="l param">${esc(pn)}</td><td class="l unit">${esc(v.unit)}</td>`;
+      SPIRO.columns.forEach(c=>{const td=document.createElement('td');const i=document.createElement('input');i.type='text';i.value=v.cols[c.id]||'';i.addEventListener('input',()=>{v.cols[c.id]=i.value;});td.appendChild(i);tr.appendChild(td);});
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);scroll.appendChild(tbl);wrap.appendChild(scroll);body.appendChild(wrap);
+  });
+  sec.appendChild(body);
+  if(recs.length) sec.appendChild(testFooter('spirometry'));
+  return sec;
+}
+function renderOscSection(){
+  const recs=state.records.oscillometry;
+  const sec=document.createElement('section');sec.className='panel section';sec.style.setProperty('--accent',OSC_ACCENT);
+  sec.innerHTML=`<div class="panel__head"><span class="dot"></span><span class="eyebrow">03.2 — Test</span><h2>Respiratory Oscillometry</h2><span class="grow"></span><span class="count">${recs.length} report${recs.length===1?'':'s'}</span></div>`;
+  const body=document.createElement('div');body.className='panel__body';
+  if(!recs.length){body.innerHTML=`<div class="empty">No oscillometry data yet. Upload a full oscillometry report and run <b>Extract all</b>.</div>`;}
+  else recs.forEach(rec=>{
+    const wrap=document.createElement('div');wrap.className='record';wrap.innerHTML=recHead(rec);
+    // detail table
+    wrap.insertAdjacentHTML('beforeend','<div class="subcap">Measurement detail — Pre &amp; Post</div>');
+    const scroll=document.createElement('div');scroll.className='tablescroll';
+    const tbl=document.createElement('table');tbl.className='data';
+    let h='<thead><tr><th class="l">Phase</th><th class="l">Parameter</th><th class="l">Unit</th>';OSC_DETAIL_COLS.forEach(c=>h+=`<th>${c.label}</th>`);h+='</tr></thead>';
+    tbl.innerHTML=h;const tb=document.createElement('tbody');
+    rec.detail.forEach((row,idx)=>{
+      const tr=document.createElement('tr');if(row.phase==='Post')tr.className='post';
+      if(row.phase==='Pre'&&idx>0)tr.classList.add('phasesplit');
+      tr.innerHTML=`<td class="l phase">${row.phase}</td><td class="l param">${esc(row.parameter)}</td><td class="l unit">${esc(row.unit)}</td>`;
+      OSC_DETAIL_COLS.forEach(c=>{const td=document.createElement('td');const i=document.createElement('input');i.type='text';i.value=row[c.id]||'';i.addEventListener('input',()=>{row[c.id]=i.value;});td.appendChild(i);tr.appendChild(td);});
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);scroll.appendChild(tbl);wrap.appendChild(scroll);
+    // breathing table
+    wrap.insertAdjacentHTML('beforeend','<div class="subcap">Breathing parameters</div>');
+    const bScroll=document.createElement('div');bScroll.className='tablescroll';
+    const bt=document.createElement('table');bt.className='data';
+    bt.innerHTML='<thead><tr><th class="l">Parameter</th><th class="l">Unit</th><th>Pre</th><th>Post</th></tr></thead>';
+    const btb=document.createElement('tbody');
+    rec.breathing.forEach(row=>{
+      const tr=document.createElement('tr');tr.innerHTML=`<td class="l param">${esc(row.parameter)}</td><td class="l unit">${esc(row.unit)}</td>`;
+      ['pre','post'].forEach(k=>{const td=document.createElement('td');const i=document.createElement('input');i.type='text';i.value=row[k]||'';i.addEventListener('input',()=>{row[k]=i.value;});td.appendChild(i);tr.appendChild(td);});
+      btb.appendChild(tr);
+    });
+    bt.appendChild(btb);bScroll.appendChild(bt);wrap.appendChild(bScroll);
+    body.appendChild(wrap);
+  });
+  sec.appendChild(body);
+  if(recs.length) sec.appendChild(testFooter('oscillometry'));
+  return sec;
+}
+function testFooter(testId){
+  const foot=document.createElement('div');foot.className='secfoot';
+  foot.innerHTML=`<span class="lbl">Download just this test</span>`;
+  const csv=document.createElement('button');csv.className='btn btn--accent btn--sm acc';csv.textContent='CSV';csv.addEventListener('click',()=>downloadTestCsv(testId));
+  const xlsx=document.createElement('button');xlsx.className='btn btn--ghost btn--sm';xlsx.textContent='XLSX';xlsx.addEventListener('click',()=>downloadTestXlsx(testId));
+  foot.appendChild(csv);foot.appendChild(xlsx);
+  const sec=document.createElement('div');sec.appendChild(foot);return foot;
+}
+function updateCombined(){
+  const total=state.records.spirometry.length+state.records.oscillometry.length;
+  combinedPanel.hidden=total===0;if(total===0)return;
+  const parts=[];if(state.records.spirometry.length)parts.push(state.records.spirometry.length+' Spirometry');if(state.records.oscillometry.length)parts.push(state.records.oscillometry.length+' Oscillometry');
+  combinedSummary.innerHTML=`<b>${total}</b> report${total===1?'':'s'} — `+parts.join(' · ')+'. Exports as a multi-sheet workbook (Spirometry, Oscillometry detail, Breathing).';
+}
+
+/* ---- Exports ---- */
+function demHeaders(){return DEMO_FIELDS.map(d=>d.label);}
+function demCols(rec){return DEMO_FIELDS.map(d=>dem(rec.patient,d.id));}
+function csvCell(v){const s=(v===null||v===undefined)?'':String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+function aoaToCsv(a){return a.map(r=>r.map(csvCell).join(',')).join('\r\n');}
+function triggerDownload(content,filename,mime){const blob=new Blob([content],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function stamp(){return new Date().toISOString().slice(0,10);}
+function hasXLSX(){return typeof XLSX!=='undefined';}
+function sheetName(n){return n.replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31);}
+
+function spiroAoa(){
+  const rows=[[...demHeaders(),'Parameter','Unit',...SPIRO.columns.map(c=>c.label)]];
+  state.records.spirometry.forEach(rec=>Object.keys(rec.values).forEach(pn=>{const v=rec.values[pn];rows.push([...demCols(rec),pn,v.unit,...SPIRO.columns.map(c=>v.cols[c.id]||'')]);}));
+  return rows;
+}
+function oscDetailAoa(){
+  const rows=[[...demHeaders(),'Phase','Parameter','Unit',...OSC_DETAIL_COLS.map(c=>c.label)]];
+  state.records.oscillometry.forEach(rec=>{
+    rec.detail.forEach(r=>rows.push([...demCols(rec),r.phase,r.parameter,r.unit,...OSC_DETAIL_COLS.map(c=>r[c.id]||'')]));
+    // fold breathing in as Avg-only rows so the single CSV holds everything
+    rec.breathing.forEach(b=>{
+      rows.push([...demCols(rec),'Pre',b.parameter,b.unit,'','','','',b.pre||'','','']);
+      rows.push([...demCols(rec),'Post',b.parameter,b.unit,'','','','',b.post||'','','']);
+    });
+  });
+  return rows;
+}
+function oscBreathingAoa(){
+  const rows=[[...demHeaders(),'Parameter','Unit','Pre','Post']];
+  state.records.oscillometry.forEach(rec=>rec.breathing.forEach(b=>rows.push([...demCols(rec),b.parameter,b.unit,b.pre||'',b.post||''])));
+  return rows;
+}
+function downloadTestCsv(testId){
+  if(testId==='spirometry'){triggerDownload(aoaToCsv(spiroAoa()),`Spirometry_${stamp()}.csv`,'text/csv;charset=utf-8;');toast('Spirometry CSV downloaded');}
+  else{triggerDownload(aoaToCsv(oscDetailAoa()),`Oscillometry_${stamp()}.csv`,'text/csv;charset=utf-8;');toast('Oscillometry CSV downloaded (detail + breathing)');}
+}
+function downloadTestXlsx(testId){
+  if(!hasXLSX()){toast('XLSX library unavailable — use CSV.');return;}
+  const wb=XLSX.utils.book_new();
+  if(testId==='spirometry'){XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(spiroAoa()),'Spirometry');XLSX.writeFile(wb,`Spirometry_${stamp()}.xlsx`);toast('Spirometry XLSX downloaded');}
+  else{XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(oscDetailAoa()),'Oscillometry detail');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(oscBreathingAoa()),'Breathing');XLSX.writeFile(wb,`Oscillometry_${stamp()}.xlsx`);toast('Oscillometry XLSX downloaded');}
+}
+$('#dlAllXlsx').addEventListener('click',()=>{
+  if(!hasXLSX()){toast('XLSX library unavailable.');return;}
+  const wb=XLSX.utils.book_new();
+  if(state.records.spirometry.length)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(spiroAoa()),'Spirometry');
+  if(state.records.oscillometry.length){
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(oscDetailAoa()),'Oscillometry detail');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(oscBreathingAoa()),'Breathing');
+  }
+  XLSX.writeFile(wb,`Spiro_Osc_${stamp()}.xlsx`);
+  toast('Workbook downloaded');
+});
+
+/* ---- Toast ---- */
+let toastTimer=null;
+function toast(msg){const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);}
+
+renderQueue();renderSections();
+</script>
+</body>
+</html>
